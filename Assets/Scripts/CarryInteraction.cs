@@ -6,10 +6,11 @@ public abstract class CarryInteraction : MonoBehaviour
     [Header("Box Interaction")]
     [SerializeField] protected Transform carryPoint;
     [SerializeField] protected Transform detectionPoint;
-    [SerializeField] protected float detectionRadius = 0.8f;
+    [SerializeField] protected float detectionRadius = 3f;
     [SerializeField] protected LayerMask boxLayer;
 
     protected Carryable carriedBox;
+
 
     protected virtual void OnDisable()
     {

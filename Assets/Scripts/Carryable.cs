@@ -3,14 +3,22 @@ using UnityEngine;
 public class Carryable : MonoBehaviour
 {
     private Rigidbody2D rb;
-    private Transform carryPoint; 
+    private Transform carryPoint;
+    private RigidbodyType2D originalBodyType;
+    private float originalGravityScale;
+    private bool originalFreezeRotation;
 
     public bool isCarried { get; private set; }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        rb = GetComponent<Rigidbody2D>(); 
+        rb = GetComponent<Rigidbody2D>();
+
+        //Remember original states
+        originalBodyType = rb.bodyType;
+        originalGravityScale = rb.gravityScale;
+        originalFreezeRotation = rb.freezeRotation;
 
     }
 
@@ -35,7 +43,9 @@ public class Carryable : MonoBehaviour
         rb.freezeRotation = true;
 
         transform.SetParent(carryPoint);
-        transform.localPosition = Vector3.zero;
+        transform.localPosition = new Vector3(0, 1, 0);
+        Debug.Log("collected"); 
+       
     }
 
     public void Drop()
@@ -48,7 +58,14 @@ public class Carryable : MonoBehaviour
         transform.SetParent(null);
         carryPoint = null;
 
-          rb.linearVelocity = Vector2.zero;
+        rb.bodyType = originalBodyType;
+        rb.gravityScale = originalGravityScale;
+        rb.freezeRotation = originalFreezeRotation;
+
+        rb.linearVelocity = Vector2.zero;
+        rb.angularVelocity = 0f;
+
+        Debug.Log("dropped");
 
     }
 }
