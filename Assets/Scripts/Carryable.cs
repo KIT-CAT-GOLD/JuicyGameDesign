@@ -3,6 +3,7 @@ using UnityEngine;
 public class Carryable : MonoBehaviour
 {
     private Rigidbody2D rb;
+    private Collider2D col;
     private Transform carryPoint;
     private RigidbodyType2D originalBodyType;
     private float originalGravityScale;
@@ -11,9 +12,10 @@ public class Carryable : MonoBehaviour
     public bool isCarried { get; private set; }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        col = GetComponent<Collider2D>();
 
         //Remember original states
         originalBodyType = rb.bodyType;
@@ -36,6 +38,10 @@ public class Carryable : MonoBehaviour
         isCarried = true;
         carryPoint = newCarryPoint;
 
+        // Turn off collider so it doesn't push the player or trigger wall/ground checks
+        //if (col != null)
+        //    col.enabled = false;
+
         rb.linearVelocity = Vector2.zero;
         rb.angularVelocity = 0f;
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -43,9 +49,12 @@ public class Carryable : MonoBehaviour
         rb.freezeRotation = true;
 
         transform.SetParent(carryPoint);
-        transform.localPosition = new Vector3(0, 1, 0);
-        Debug.Log("collected"); 
-       
+        transform.localPosition = Vector3.zero; 
+        //transform.localRotation = Quaternion.identity;
+
+        Debug.Log("collected");
+      
+
     }
 
     public void Drop()
@@ -64,6 +73,10 @@ public class Carryable : MonoBehaviour
 
         rb.linearVelocity = Vector2.zero;
         rb.angularVelocity = 0f;
+
+        // Re-enable collider when dropped
+        //if (col != null)
+        //    col.enabled = true;
 
         Debug.Log("dropped");
 
