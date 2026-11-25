@@ -1,3 +1,4 @@
+using NUnit.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -13,36 +14,98 @@ public class Analytics : MonoBehaviour
 
     [Header("Google Sheets Endpoint")]
     [Tooltip("Paste your deployed Google Apps Script Web App URL here")]
-    [SerializeField] private string googleSheetWebAppUrl = "https://script.google.com/macros/s/AKfycbzdWCOafYJD82NYfStwdCTevsnxknCZA83C_SMBh-l38HQn3U5iDAzo58tkjVk_ahEQvg/exec";
+    [SerializeField] private string googleSheetWebAppUrl = "https://script.google.com/macros/s/AKfycbzb-4Q88DTnTJn8OUT2Nr1dsHeKRGlaTu3kySlnLpWEqSIdcFqqtE0k3rHoUWkZLKsAjQ/exec";
 
+    public enum CarryControlMode { Toggle, Hold, Feather }
+
+   
     [Header("References")]
     [SerializeField] private PlayerInput playerInput;
 
-    [Header("Settings")]
-    [SerializeField] private string levelLabel = "Scene_01";
+    [Header("Test Configuration")]
+    [SerializeField] private string levelLabel = "Scene_A";
+    [SerializeField] private CarryControlMode carryControlMode = CarryControlMode.Feather;
+    [Tooltip("Exact name of your Interact action in the Input Actions asset")]
+    [SerializeField] private string interactActionName = "Interact";
 
     private float sessionStartTime;
     private bool isTracking;
-    private int boxDropCount;
 
-    private readonly Dictionary<string, int> actionCounts = new Dictionary<string, int>();
+    // Carry & Box metrics
+    private int pickupCount;
+    private int intentionalDropCount;
+    private int degradedDropCount;
+
+    // Input tracking
+    private int totalInputs;
+    private int simultaneousPressCount;
+    private int maxSimultaneousButtons;
+    private string lastControlScheme = "Unknown";
+
     private readonly HashSet<string> devicesUsed = new HashSet<string>();
+    private readonly Dictionary<string, int> buttonCounts = new Dictionary<string, int>();
+    private readonly Dictionary<string, int> otherActionCounts = new Dictionary<string, int>();
+
+    // Active button press tracking for hold duration & simultaneous press complexity
+    private class ActivePress
+    {
+        public float startTime;
+        public string actionName;
+        public string buttonName;
+        public string deviceName;
+        public int simultaneousCountAtStart;
+    }
+
+    private readonly Dictionary<string, ActivePress> activePresses = new Dictionary<string, ActivePress>();
+    private readonly List<RawInputEntry> rawLogs = new List<RawInputEntry>();
+
+    // Interact-specific duration tracking
+    private readonly List<float> interactHoldDurations = new List<float>();
 
     [Serializable]
-    private class AnalyticsPayload
+    private class RawInputEntry
+    {
+        public float timeSinceStartSec;
+        public string actionName;
+        public string controlButton;
+        public string device;
+        public float holdDurationSec;
+        public int simultaneousButtonsHeld;
+    }
+
+    [Serializable]
+    private class FullAnalyticsPayload
     {
         public string sessionId;
         public string level;
+        public string carryControlMode;
         public string outcome;
-        public float timeTaken;
-        public int boxDrops;
+        public float timeTakenSec;
+        public string controlScheme;
         public string devicesUsed;
-        public string inputsUsed;
+        public int totalInputs;
+        public float inputsPerSec;
+        public int simultaneousPressCount;
+        public int maxSimultaneousButtons;
+        public string buttonsUsedSummary;
+        public string otherActionCounts;
+
+        // InteractMetrics fields
+        public int interactPressCount;
+        public float interactPressesPerSec;
+        public float avgInteractHoldSec;
+        public float maxInteractHoldSec;
+        public float totalInteractHoldSec;
+        public int pickupCount;
+        public int intentionalDropCount;
+        public int degradedDropCount;
+
+        // Raw logs
+        public List<RawInputEntry> rawLogs;
     }
 
     private void Awake()
     {
-        // Generate an 8-character unique ID once when the game boots
         if (string.IsNullOrEmpty(SessionId))
         {
             SessionId = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper();
@@ -75,9 +138,21 @@ public class Analytics : MonoBehaviour
     {
         sessionStartTime = Time.time;
         isTracking = true;
-        boxDropCount = 0;
-        actionCounts.Clear();
+
+        pickupCount = 0;
+        intentionalDropCount = 0;
+        degradedDropCount = 0;
+
+        totalInputs = 0;
+        simultaneousPressCount = 0;
+        maxSimultaneousButtons = 0;
+
         devicesUsed.Clear();
+        buttonCounts.Clear();
+        otherActionCounts.Clear();
+        activePresses.Clear();
+        rawLogs.Clear();
+        interactHoldDurations.Clear();
 
         if (playerInput != null)
         {
@@ -85,12 +160,11 @@ public class Analytics : MonoBehaviour
         }
     }
 
-    // Call this whenever the box is dropped
-    public void RecordDropBox()
-    {
-        if (!isTracking) return;
-        boxDropCount++;
-    }
+    // --- Public Hooks for Carry Scripts ---
+    public void SetCarryControlMode(CarryControlMode mode) => carryControlMode = mode;
+    public void RecordPickup() { if (isTracking) pickupCount++; }
+    public void RecordIntentionalDrop() { if (isTracking) intentionalDropCount++; }
+    public void RecordDegradedDrop() { if (isTracking) degradedDropCount++; }
 
     private void OnControlsChanged(PlayerInput input)
     {
@@ -101,95 +175,196 @@ public class Analytics : MonoBehaviour
     {
         if (input == null) return;
 
-        string scheme = string.IsNullOrEmpty(input.currentControlScheme)
+        lastControlScheme = string.IsNullOrEmpty(input.currentControlScheme)
             ? "Unknown"
             : input.currentControlScheme;
 
-        string deviceName = input.devices.Count > 0
-            ? input.devices[0].displayName
-            : scheme;
-
-        devicesUsed.Add($"{scheme} ({deviceName})");
+        if (input.devices.Count > 0)
+        {
+            devicesUsed.Add(input.devices[0].displayName);
+        }
     }
 
     private void OnActionChange(object obj, InputActionChange change)
     {
-        if (!isTracking) return;
+        if (!isTracking || !(obj is InputAction action)) return;
 
-        if (change == InputActionChange.ActionPerformed && obj is InputAction action)
+        // Ignore UI actions if you only want gameplay actions
+        if (action.actionMap != null && action.actionMap.name == "UI") return;
+
+        string actionName = action.name;
+        string buttonName = action.activeControl != null ? action.activeControl.displayName : "Unknown";
+        string deviceName = (action.activeControl != null && action.activeControl.device != null)
+            ? action.activeControl.device.displayName
+            : lastControlScheme;
+
+        string pressKey = $"{actionName}_{buttonName}";
+
+        // 1. Button / Key Pressed Down
+        if (change == InputActionChange.ActionStarted)
         {
-            string actionName = action.name;
+            totalInputs++;
+            devicesUsed.Add(deviceName);
 
-            if (!actionCounts.ContainsKey(actionName))
+            string buttonSummaryKey = $"{actionName} ({buttonName})";
+            if (!buttonCounts.ContainsKey(buttonSummaryKey))
+                buttonCounts[buttonSummaryKey] = 0;
+            buttonCounts[buttonSummaryKey]++;
+
+            if (!string.Equals(actionName, interactActionName, StringComparison.OrdinalIgnoreCase))
             {
-                actionCounts[actionName] = 0;
+                if (!otherActionCounts.ContainsKey(actionName))
+                    otherActionCounts[actionName] = 0;
+                otherActionCounts[actionName]++;
             }
 
-            actionCounts[actionName]++;
-
-            if (action.activeControl != null && action.activeControl.device != null)
+            // Track simultaneous presses
+            int currentlyHeld = activePresses.Count + 1;
+            if (currentlyHeld > 1)
             {
-                devicesUsed.Add(action.activeControl.device.displayName);
+                simultaneousPressCount++;
+            }
+            if (currentlyHeld > maxSimultaneousButtons)
+            {
+                maxSimultaneousButtons = currentlyHeld;
+            }
+
+            activePresses[pressKey] = new ActivePress
+            {
+                startTime = Time.time,
+                actionName = actionName,
+                buttonName = buttonName,
+                deviceName = deviceName,
+                simultaneousCountAtStart = currentlyHeld
+            };
+        }
+        // 2. Button / Key Released (Records Hold Duration)
+        else if (change == InputActionChange.ActionCanceled)
+        {
+            if (activePresses.TryGetValue(pressKey, out ActivePress press))
+            {
+                float holdDuration = Mathf.Round((Time.time - press.startTime) * 1000f) / 1000f;
+                activePresses.Remove(pressKey);
+
+                if (string.Equals(press.actionName, interactActionName, StringComparison.OrdinalIgnoreCase))
+                {
+                    interactHoldDurations.Add(holdDuration);
+                }
+
+                rawLogs.Add(new RawInputEntry
+                {
+                    timeSinceStartSec = Mathf.Round((press.startTime - sessionStartTime) * 100f) / 100f,
+                    actionName = press.actionName,
+                    controlButton = press.buttonName,
+                    device = press.deviceName,
+                    holdDurationSec = holdDuration,
+                    simultaneousButtonsHeld = press.simultaneousCountAtStart
+                });
             }
         }
     }
 
-    // Call this when the player reaches the goal, fails, or clicks Finish
     public void EndSession(string outcome = "Completed")
     {
         if (!isTracking) return;
+
+        // Flush any buttons still held down when the level ends
+        foreach (var kvp in activePresses)
+        {
+            ActivePress press = kvp.Value;
+            float holdDuration = Mathf.Round((Time.time - press.startTime) * 1000f) / 1000f;
+
+            if (string.Equals(press.actionName, interactActionName, StringComparison.OrdinalIgnoreCase))
+            {
+                interactHoldDurations.Add(holdDuration);
+            }
+
+            rawLogs.Add(new RawInputEntry
+            {
+                timeSinceStartSec = Mathf.Round((press.startTime - sessionStartTime) * 100f) / 100f,
+                actionName = press.actionName,
+                controlButton = press.buttonName,
+                device = press.deviceName,
+                holdDurationSec = holdDuration,
+                simultaneousButtonsHeld = press.simultaneousCountAtStart
+            });
+        }
+        activePresses.Clear();
         isTracking = false;
 
-        float timeTaken = Mathf.Round((Time.time - sessionStartTime) * 100f) / 100f;
-        string deviceSummary = string.Join(" | ", devicesUsed);
+        float timeTaken = Mathf.Max(0.01f, Mathf.Round((Time.time - sessionStartTime) * 100f) / 100f);
 
-        List<string> inputEntries = new List<string>();
-        foreach (var pair in actionCounts)
+        // Calculate Interact duration stats
+        int interactCount = interactHoldDurations.Count;
+        float totalInteractHold = 0f;
+        float maxInteractHold = 0f;
+
+        foreach (float d in interactHoldDurations)
         {
-            inputEntries.Add($"{pair.Key}: {pair.Value}");
+            totalInteractHold += d;
+            if (d > maxInteractHold) maxInteractHold = d;
         }
-        string inputsSummary = string.Join("; ", inputEntries);
-
-        AnalyticsPayload payload = new AnalyticsPayload
+        float avgInteractHold = interactCount > 0 ? Mathf.Round((totalInteractHold / interactCount) * 1000f) / 1000f : 0f;
+        FullAnalyticsPayload payload = new FullAnalyticsPayload
         {
             sessionId = SessionId,
             level = levelLabel,
+            carryControlMode = carryControlMode.ToString(),
             outcome = outcome,
-            timeTaken = timeTaken,
-            boxDrops = boxDropCount,
-            devicesUsed = deviceSummary,
-            inputsUsed = inputsSummary
+            timeTakenSec = timeTaken,
+            controlScheme = lastControlScheme,
+            devicesUsed = string.Join(" | ", devicesUsed),
+            totalInputs = totalInputs,
+            inputsPerSec = Mathf.Round((totalInputs / timeTaken) * 100f) / 100f,
+            simultaneousPressCount = simultaneousPressCount,
+            maxSimultaneousButtons = maxSimultaneousButtons,
+            buttonsUsedSummary = FormatDictionary(buttonCounts),
+            otherActionCounts = FormatDictionary(otherActionCounts),
+            interactPressCount = interactCount,
+            interactPressesPerSec = Mathf.Round((interactCount / timeTaken) * 100f) / 100f,
+            avgInteractHoldSec = avgInteractHold,
+            maxInteractHoldSec = Mathf.Round(maxInteractHold * 1000f) / 1000f,
+            totalInteractHoldSec = Mathf.Round(totalInteractHold * 100f) / 100f,
+            pickupCount = pickupCount,
+            intentionalDropCount = intentionalDropCount,
+            degradedDropCount = degradedDropCount,
+            rawLogs = rawLogs
         };
-
         StartCoroutine(PostToGoogleSheets(payload));
     }
+    private string FormatDictionary(Dictionary<string, int> dict)
+    {
+        List<string> entries = new List<string>();
 
-    private IEnumerator PostToGoogleSheets(AnalyticsPayload payload)
+        foreach (var pair in dict)
+        {
+            entries.Add($"{pair.Key}: {pair.Value}");
+        }
+
+        return string.Join("; ", entries);
+    }
+    private IEnumerator PostToGoogleSheets(FullAnalyticsPayload payload)
     {
         if (string.IsNullOrEmpty(googleSheetWebAppUrl) || googleSheetWebAppUrl.Contains("YOUR_SCRIPT_ID"))
         {
             Debug.LogWarning("[Analytics] Google Sheet Web App URL is not set.");
             yield break;
         }
-
         string json = JsonUtility.ToJson(payload);
         byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
-
         using (UnityWebRequest request = new UnityWebRequest(googleSheetWebAppUrl, "POST"))
         {
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "text/plain;charset=utf-8");
-
             yield return request.SendWebRequest();
-
             if (request.result == UnityWebRequest.Result.Success)
             {
-                Debug.Log($"[Analytics] Session {SessionId} sent to Google Sheets!");
+                Debug.Log($"[Analytics] Session {SessionId} logged across all 3 sheets!");
             }
             else
             {
-                Debug.LogError($"[Analytics] Failed to send: {request.error}");
+                Debug.LogError($"[Analytics] Upload failed: {request.error}");
             }
         }
     }

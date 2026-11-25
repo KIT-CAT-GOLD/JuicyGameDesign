@@ -10,6 +10,7 @@ public abstract class CarryInteraction : MonoBehaviour
     [SerializeField] protected LayerMask boxLayer;
 
     protected Carryable carriedBox;
+   
 
 
     protected virtual void OnDisable()

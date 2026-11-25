@@ -8,6 +8,7 @@ public class Carryable : MonoBehaviour
     private RigidbodyType2D originalBodyType;
     private float originalGravityScale;
     private bool originalFreezeRotation;
+    [SerializeField] Analytics analytics;
 
     public bool isCarried { get; private set; }
 
@@ -49,9 +50,10 @@ public class Carryable : MonoBehaviour
         rb.freezeRotation = true;
 
         transform.SetParent(carryPoint);
-        transform.localPosition = Vector3.zero; 
-        //transform.localRotation = Quaternion.identity;
+        transform.localPosition = Vector3.zero;
+        transform.localRotation = Quaternion.identity;
 
+        analytics?.RecordPickup(); 
         Debug.Log("collected");
       
 
@@ -77,6 +79,7 @@ public class Carryable : MonoBehaviour
         // Re-enable collider when dropped
         //if (col != null)
         //    col.enabled = true;
+        analytics?.RecordIntentionalDrop(); 
 
         Debug.Log("dropped");
 
