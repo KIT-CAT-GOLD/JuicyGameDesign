@@ -40,8 +40,8 @@ public class Carryable : MonoBehaviour
         carryPoint = newCarryPoint;
 
         // Turn off collider so it doesn't push the player or trigger wall/ground checks
-        //if (col != null)
-        //    col.enabled = false;
+        if (col != null)
+            col.enabled = false;
 
         rb.linearVelocity = Vector2.zero;
         rb.angularVelocity = 0f;
@@ -76,10 +76,10 @@ public class Carryable : MonoBehaviour
         rb.linearVelocity = Vector2.zero;
         rb.angularVelocity = 0f;
 
-        // Re-enable collider when dropped
-        //if (col != null)
-        //    col.enabled = true;
-        analytics?.RecordIntentionalDrop(); 
+        //Re - enable collider when dropped
+        if (col != null)
+            col.enabled = true;
+        //analytics?.RecordIntentionalDrop(); 
 
         Debug.Log("dropped");
 

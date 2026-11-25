@@ -1,4 +1,3 @@
-using NUnit.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -61,6 +60,7 @@ public class Analytics : MonoBehaviour
 
     // Interact-specific duration tracking
     private readonly List<float> interactHoldDurations = new List<float>();
+    [UnityEngine.Scripting.Preserve]
 
     [Serializable]
     private class RawInputEntry
@@ -72,6 +72,7 @@ public class Analytics : MonoBehaviour
         public float holdDurationSec;
         public int simultaneousButtonsHeld;
     }
+    [UnityEngine.Scripting.Preserve]
 
     [Serializable]
     private class FullAnalyticsPayload
@@ -264,7 +265,7 @@ public class Analytics : MonoBehaviour
         }
     }
 
-    public void EndSession(string outcome = "Completed")
+    public void EndSession(string outcome)
     {
         if (!isTracking) return;
 
@@ -361,6 +362,7 @@ public class Analytics : MonoBehaviour
             if (request.result == UnityWebRequest.Result.Success)
             {
                 Debug.Log($"[Analytics] Session {SessionId} logged across all 3 sheets!");
+                Debug.Log($"[Analytics] Response: {request.downloadHandler.text}");
             }
             else
             {

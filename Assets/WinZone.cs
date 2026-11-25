@@ -1,8 +1,15 @@
+using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Events;
+using System.Collections.Generic;
+using System.Linq;
 
 public class WinZone : MonoBehaviour
 {
-    [SerializeField] private Analytics analytics; 
+    [SerializeField] private Analytics analytics;
+    [SerializeField] private List<GameObject> requiredItems;
+    private HashSet<GameObject> objectsInZone = new HashSet<GameObject>();
+    public UnityEvent OnCompleted; 
     static private WinZone instance;
     static public WinZone Instance
     {
@@ -35,9 +42,34 @@ public class WinZone : MonoBehaviour
         Debug.Log("Collision in the end zone"); 
         if (collision.CompareTag("box"))
         {
-            // task complete
-            analytics?.EndSession();
+            if (isRequired(collision.gameObject))
+            {
+                objectsInZone.Add(collision.gameObject);
+                CheckCompletion(); 
+            }
+           
             Debug.Log("box in endzone"); 
+        }
+    }
+    private void OnTriggerExit2D(Collider2D collision)
+    {
+        if (objectsInZone.Remove(collision.gameObject))
+        {
+
+        }
+    }
+
+    private bool isRequired(GameObject obj)
+    {
+        return requiredItems.Contains(obj); 
+    }
+    private void CheckCompletion()
+    {
+        if (requiredItems.All(obj => objectsInZone.Contains(obj)))
+        {
+            // task complete
+            analytics?.EndSession("Completed");
+            OnCompleted?.Invoke();
         }
     }
 }
