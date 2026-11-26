@@ -45,6 +45,7 @@ public class WinZone : MonoBehaviour
             if (isRequired(collision.gameObject))
             {
                 objectsInZone.Add(collision.gameObject);
+                analytics?.RecordBoxDelivered(collision.gameObject.name);
                 CheckCompletion(); 
             }
            
@@ -55,7 +56,7 @@ public class WinZone : MonoBehaviour
     {
         if (objectsInZone.Remove(collision.gameObject))
         {
-
+            analytics?.LogGameEvent("Box_LeftEndzone", collision.gameObject.name);
         }
     }
 
@@ -67,9 +68,9 @@ public class WinZone : MonoBehaviour
     {
         if (requiredItems.All(obj => objectsInZone.Contains(obj)))
         {
+            analytics?.LogGameEvent("Finished", "all boxes in endzone");
             // task complete
-            analytics?.EndSession("Completed");
-            OnCompleted?.Invoke();
+            analytics?.EndSession("Completed", () => OnCompleted?.Invoke());
         }
     }
 }

@@ -8,7 +8,6 @@ public class Carryable : MonoBehaviour
     private RigidbodyType2D originalBodyType;
     private float originalGravityScale;
     private bool originalFreezeRotation;
-    [SerializeField] Analytics analytics;
 
     public bool isCarried { get; private set; }
 
@@ -53,7 +52,7 @@ public class Carryable : MonoBehaviour
         transform.localPosition = Vector3.zero;
         transform.localRotation = Quaternion.identity;
 
-        analytics?.RecordPickup(); 
+        Analytics.Instance?.RecordPickup(this.name); 
         Debug.Log("collected");
       
 

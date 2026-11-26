@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 public class Carry_C : CarryInteraction
 {
-    [SerializeField] Analytics analytics; 
+    //[SerializeField] Analytics analytics; 
     [Header("Feather Mechanic")]
     [SerializeField] private float maximumGrip = 1f;
     [SerializeField] private float startingGrip = 0.65f;
@@ -89,7 +89,7 @@ public class Carry_C : CarryInteraction
         if (CurrentGrip <= 0f)
         {
             //analytics degraded drop
-            analytics?.RecordDegradedDrop(); 
+           Analytics.Instance?.RecordDegradedDrop(carriedBox.name); 
             DropCarriedBox();
         }
 
@@ -312,8 +312,12 @@ public class Carry_C : CarryInteraction
 
     public void OnExitInteraction(InputAction.CallbackContext context)
     {
-        analytics?.RecordIntentionalDrop(); 
-        DropCarriedBox(); 
+        if (carriedBox != null)
+        {
+            Analytics.Instance?.RecordIntentionalDrop(carriedBox.name);
+            DropCarriedBox();
+        }
+      
     }
 
     private void StartInteraction()

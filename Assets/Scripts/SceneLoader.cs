@@ -6,7 +6,6 @@ public class SceneLoader : ScriptableObject
 {
     public void ReloadScene()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-
+        Analytics.Instance?.EndSession("Reset", ()=> SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex)); 
     }
 }
