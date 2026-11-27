@@ -11,13 +11,14 @@ public class Carry_A : CarryInteraction
 
         if (carriedBox != null)
         {
+            Analytics.Instance?.RecordIntentionalDrop(carriedBox.name);
             DropCarriedBox();
             Debug.Log("Drop triggered");
         }
         else
         {
             TryPickUpBox();
-            Debug.Log("Pick upe a triggered");
+            Debug.Log("Pick up A triggered");
         }
     }
 }

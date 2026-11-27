@@ -127,6 +127,30 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 772057715409412593, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      propertyPath: m_IncludeLayers.m_Bits
+      value: 129
+      objectReference: {fileID: 0}
+    - target: {fileID: 5419830684794028468, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      propertyPath: m_ActionEvents.Array.data[4].m_PersistentCalls.m_Calls.Array.size
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5419830684794028468, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      propertyPath: m_ActionEvents.Array.data[2].m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 335794083}
+    - target: {fileID: 5419830684794028468, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      propertyPath: m_ActionEvents.Array.data[2].m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: Carry_A, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 7831804156852366957, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      propertyPath: levelLabel
+      value: Scene_A
+      objectReference: {fileID: 0}
+    - target: {fileID: 7831804156852366957, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      propertyPath: carryControlMode
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7864135785556931054, guid: 10345bab91957864bac35bfac6225516, type: 3}
       propertyPath: m_Name
       value: Scene_template
@@ -174,8 +198,44 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3576897948824279480, guid: 10345bab91957864bac35bfac6225516, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 335794083}
   m_SourcePrefab: {fileID: 100100000, guid: 10345bab91957864bac35bfac6225516, type: 3}
+--- !u!4 &335794080 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8535242441972669952, guid: 10345bab91957864bac35bfac6225516, type: 3}
+  m_PrefabInstance: {fileID: 335794079}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &335794081 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8650023936897644857, guid: 10345bab91957864bac35bfac6225516, type: 3}
+  m_PrefabInstance: {fileID: 335794079}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &335794082 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3576897948824279480, guid: 10345bab91957864bac35bfac6225516, type: 3}
+  m_PrefabInstance: {fileID: 335794079}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &335794083
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 335794082}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d672f8a8719a56d40bd9e03312892ffc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Carry_A
+  carryPoint: {fileID: 335794081}
+  detectionPoint: {fileID: 335794080}
+  detectionRadius: 1
+  boxLayer:
+    serializedVersion: 2
+    m_Bits: 128
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

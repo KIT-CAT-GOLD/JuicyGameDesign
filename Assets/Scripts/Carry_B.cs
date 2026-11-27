@@ -15,7 +15,12 @@ public class Carry_B : CarryInteraction
         }
         else if (context.canceled)
         {
-            DropCarriedBox();
+            if (carriedBox != null)
+            {
+                Analytics.Instance?.RecordIntentionalDrop(carriedBox.name);
+                DropCarriedBox();
+            }
+           
         }
     }
 }
